@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EcoNudge - Local Sustainability Advisor for SMBs</title>
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- CDNs for icons, charts, and PDF generation -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="logo">
+      <i data-lucide="leaf"></i>
+      <span>EcoNudge</span>
+    </div>
+    
+    <ul class="nav-tabs">
+      <li>
+        <button class="tab-btn active" id="tab-advisor-btn" onclick="switchTab('advisor')">
+          <i data-lucide="sparkles"></i> Advisor Dashboard
+        </button>
+      </li>
+      <li>
+        <button class="tab-btn" id="tab-explorer-btn" onclick="switchTab('explorer')">
+          <i data-lucide="database"></i> Sustainability DB
+        </button>
+      </li>
+      <li>
+        <button class="tab-btn" id="tab-report-btn" onclick="switchTab('report')">
+          <i data-lucide="file-text"></i> Report Preview
+        </button>
+      </li>
+    </ul>
+
+    <div class="header-actions">
+      <!-- AI Connection Status Badge -->
+      <span class="badge" id="ai-status-badge" style="background: rgba(245, 158, 11, 0.1); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.2);">
+        <i data-lucide="shield-alert" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle; margin-right: 4px;"></i>
+        Demo Mode (Local Heuristics)
+      </span>
+      
+      <!-- Theme Toggle -->
+      <button class="icon-btn" onclick="toggleTheme()" title="Toggle Light/Dark Theme" id="theme-toggle-btn">
+        <i data-lucide="sun" id="theme-icon"></i>
+      </button>
+
+      <!-- Settings gear -->
+      <button class="icon-btn" onclick="openSettingsModal()" title="Gemini API Configuration" id="settings-btn">
+        <i data-lucide="settings"></i>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: ADVISOR DASHBOARD -->
+    <div id="tab-advisor" class="tab-content active">
+      <div class="advisor-layout">
+        
+        <!-- Left Side: Profile Form & Terminal -->
+        <div class="sidebar-panel">
+          <!-- Business Profile Form -->
+          <div class="glass-panel">
+            <h3 class="form-title"><i data-lucide="building-2"></i> Business Profile</h3>
+            <form id="business-profile-form" onsubmit="runAdvisorAgent(event)">
+              
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="business-sector">Business Sector</label>
+                  <select id="business-sector" class="form-control" required>
+                    <option value="restaurant">Restaurant / Cafe</option>
+                    <option value="retail">Retail Store</option>
+                    <option value="office">Professional Office</option>
+                    <option value="service">Service Industry (Salon, Dry Cleaners, etc.)</option>
+                    <option value="manufacturing">Light Manufacturing / Workshop</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="business-country">Country</label>
+                  <select id="business-country" class="form-control" onchange="updateFormLabelsForCountry(this.value)" required>
+                    <option value="us" selected>United States</option>
+                    <option value="uk">United Kingdom</option>
+                    <option value="de">Germany</option>
+                    <option value="in">India</option>
+                    <option value="ca">Canada</option>
+                    <option value="au">Australia</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="monthly-energy-bill">Average Monthly Electricity Bill (<span class="currency-symbol">$</span>)</label>
+                <input type="number" id="monthly-energy-bill" class="form-control" placeholder="e.g. 500" min="0" required>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="weekly-waste">Weekly Waste (kg)</label>
+                  <input type="number" id="weekly-waste" class="form-control" placeholder="e.g. 80" min="0" required>
+                </div>
+                <div class="form-group">
+                  <label for="waste-type">Primary Waste Type</label>
+                  <select id="waste-type" class="form-control" required>
+                    <option value="mixed">Mixed Waste</option>
+                    <option value="food">Food & Organics</option>
+                    <option value="plastic">Plastics & Packaging</option>
+                    <option value="paper">Paper & Cardboard</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="monthly-logistics-distance">Monthly Shipping/Delivery Distance (<span class="distance-unit">miles</span>)</label>
+                <input type="number" id="monthly-logistics-distance" class="form-control" placeholder="e.g. 350" min="0" required>
+              </div>
+
+              <button type="submit" class="btn-primary" id="run-advisor-submit">
+                <i data-lucide="play"></i> Analyze & Retrieve Recommendations
+              </button>
+            </form>
+          </div>
+
+          <!-- RAG Agent Terminal Simulation -->
+          <div class="glass-panel terminal-panel">
+            <div class="terminal-header">
+              <div class="terminal-dots">
+                <span class="terminal-dot red"></span>
+                <span class="terminal-dot yellow"></span>
+                <span class="terminal-dot green"></span>
+              </div>
+              <div class="terminal-title">RAG_AGENT_CONSOLE // logs</div>
+            </div>
+            <div class="terminal-body" id="terminal-body">
+              <div class="terminal-line system">EcoNudge Agent Ready. Input business data and run diagnostics.</div>
+              <span class="terminal-cursor"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Savings Dashboard & Custom Nudges -->
+        <div class="dashboard-panel">
+          <!-- Empty State -->
+          <div class="glass-panel empty-state" id="dashboard-empty-state">
+            <i data-lucide="bar-chart-3" style="width: 64px; height: 64px;"></i>
+            <h3>No Operational Diagnostics Run Yet</h3>
+            <p>Fill out the business profile on the left and click "Analyze & Retrieve" to initiate the hybrid RAG Agent. The agent will retrieve local practices, query the LLM model, and generate customizable nudges.</p>
+          </div>
+
+          <!-- Dashboard Output Container (hidden initially) -->
+          <div id="dashboard-results-container" style="display: none;" class="dashboard-grid">
+            
+            <!-- KPI Summary Cards -->
+            <div class="kpi-row">
+              <div class="glass-panel kpi-card" style="--accent: var(--primary);">
+                <div class="kpi-label">Est. Annual Savings</div>
+                <div class="kpi-value" id="kpi-annual-savings">$0.00</div>
+                <div class="kpi-subtext" id="kpi-savings-pct">0% reduction on baselines</div>
+              </div>
+              <div class="glass-panel kpi-card" style="--accent: var(--secondary);">
+                <div class="kpi-label">Annual CO₂ Reduced</div>
+                <div class="kpi-value" id="kpi-carbon-reduction">0 kg</div>
+                <div class="kpi-subtext" id="kpi-carbon-trees">Equivalent to 0 trees planted</div>
+              </div>
+              <div class="glass-panel kpi-card" style="--accent: #d946ef;">
+                <div class="kpi-label">Total Setup Cost</div>
+                <div class="kpi-value" id="kpi-setup-cost">$0</div>
+                <div class="kpi-subtext" id="kpi-payback-period">Payback: 0 months</div>
+              </div>
+            </div>
+
+            <!-- Visualization Row -->
+            <div class="analytics-row">
+              <!-- Visual Chart -->
+              <div class="glass-panel">
+                <h4 style="margin-bottom: 1rem;"><i data-lucide="trending-up"></i> Financial Projections (5-Year ROI)</h4>
+                <div class="chart-container">
+                  <canvas id="roiChart"></canvas>
+                </div>
+              </div>
+              
+              <!-- Savings Categorized Breakdown -->
+              <div class="glass-panel">
+                <h4 style="margin-bottom: 1rem;"><i data-lucide="pie-chart"></i> Impact Breakdown</h4>
+                <div class="chart-container">
+                  <canvas id="breakdownChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom Nudges List -->
+            <div>
+              <div class="section-header">
+                <h3><i data-lucide="sparkles" style="color: var(--primary);"></i> Recommended Sustainability Nudges</h3>
+                <span class="badge" style="background: var(--success-bg); color: var(--success-text); font-weight: 500;" id="nudges-count-badge">0 Actions Identified</span>
+              </div>
+              
+              <div class="nudges-list" id="nudges-container">
+                <!-- Nudges generated dynamically will go here -->
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- TAB 2: DATABASE EXPLORER -->
+    <div id="tab-explorer" class="tab-content">
+      <div class="glass-panel explorer-layout">
+        <div class="explorer-header">
+          <div>
+            <h2>Sustainability Practices Database</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Browse the benchmark guidelines, savings formulas, and citations utilized by our RAG Agent.</p>
+          </div>
+          <div class="search-wrapper">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="db-search" class="search-input" placeholder="Search benchmark documents..." oninput="filterDatabaseExplorer()">
+          </div>
+        </div>
+
+        <!-- Category Filters -->
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;" id="db-category-filters">
+          <button class="tab-btn active" onclick="setDbCategoryFilter('all')">All</button>
+          <button class="tab-btn" onclick="setDbCategoryFilter('energy')"><i data-lucide="zap" style="color: #fbbf24;"></i> Energy</button>
+          <button class="tab-btn" onclick="setDbCategoryFilter('waste')"><i data-lucide="trash-2" style="color: #34d399;"></i> Waste</button>
+          <button class="tab-btn" onclick="setDbCategoryFilter('supply_chain')"><i data-lucide="truck" style="color: #22d3ee;"></i> Supply Chain</button>
+        </div>
+
+        <div class="db-grid" id="db-explorer-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: REPORT PREVIEW -->
+    <div id="tab-report" class="tab-content">
+      <div class="report-layout">
+        <!-- Controls -->
+        <div class="report-controls">
+          <button class="btn-secondary" onclick="switchTab('advisor')"><i data-lucide="arrow-left"></i> Edit Data</button>
+          <button class="btn-primary" id="download-report-btn" onclick="generatePdfReport()">
+            <i data-lucide="download"></i> Download PDF Report
+          </button>
+        </div>
+
+        <!-- Printable Document -->
+        <div class="report-sheet" id="report-sheet-content">
+          <div class="report-header">
+            <div class="report-title-area">
+              <h1>EcoNudge Report</h1>
+              <p>Sustainable Cost-Saving Solutions for Small Businesses</p>
+            </div>
+            <div class="report-meta">
+              <p><strong>Sector:</strong> <span id="rep-business-sector">-</span></p>
+              <p><strong>Country:</strong> <span id="rep-business-country">-</span></p>
+              <p><strong>Generated:</strong> <span id="rep-date">-</span></p>
+              <p><strong>Engine Mode:</strong> <span id="rep-engine-mode">Demo Mode</span></p>
+            </div>
+          </div>
+
+          <!-- Summary Block -->
+          <div class="report-summary-box">
+            <h3>Executive Summary</h3>
+            <p id="rep-executive-summary">Based on your business operations data, our Local Sustainability Advisor (EcoNudge Agent) has identified key efficiency opportunities across Energy, Waste management, and Supply Chain logistics. By adopting the recommendations below, your business is projected to achieve notable financial reductions and lower its environmental footprint.</p>
+          </div>
+
+          <!-- KPI Cards inside PDF -->
+          <div class="report-kpi-grid">
+            <div class="report-kpi-item">
+              <div class="report-kpi-lbl">Estimated Annual Savings</div>
+              <div class="report-kpi-val" id="rep-kpi-savings">$0.00</div>
+              <div class="report-kpi-lbl" id="rep-kpi-savings-pct">0% cost reduction</div>
+            </div>
+            <div class="report-kpi-item">
+              <div class="report-kpi-lbl">Annual Carbon Offset</div>
+              <div class="report-kpi-val" id="rep-kpi-co2">0 kg CO₂e</div>
+              <div class="report-kpi-lbl" id="rep-kpi-trees">0 trees equivalent</div>
+            </div>
+            <div class="report-kpi-item">
+              <div class="report-kpi-lbl">Total Implementation Cost</div>
+              <div class="report-kpi-val" id="rep-kpi-cost">$0</div>
+              <div class="report-kpi-lbl" id="rep-kpi-payback">0 months payback</div>
+            </div>
+          </div>
+
+          <!-- Nudges Details section -->
+          <div class="report-section">
+            <h2>Detailed Recommendations</h2>
+            <div id="rep-nudges-list-container">
+              <!-- Rendered dynamically -->
+              <p style="color: #6b7280; font-style: italic;">No recommendations generated yet. Run diagnostics in the Advisor Dashboard.</p>
+            </div>
+          </div>
+
+          <div class="report-section" style="page-break-inside: avoid;">
+            <h2>Impact Benchmarks & Reference Sources</h2>
+            <p style="font-size: 0.85rem; line-height: 1.5; color: #4b5563; margin-bottom: 1rem;">
+              The financial calculations and carbon savings are grounded in standard utility averages and recognized public sector research, including baseline numbers from:
+            </p>
+            <ul style="font-size: 0.8rem; line-height: 1.6; color: #4b5563; padding-left: 1.5rem;" id="rep-citations-list">
+              <!-- Rendered dynamically -->
+            </ul>
+          </div>
+
+          <!-- Footer -->
+          <div class="report-footer">
+            <p>Report compiled by EcoNudge Advisor. All savings are estimates based on standard operational parameters.</p>
+            <p>Learn more at EcoNudge Capstone Dashboard.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- SETTINGS MODAL DIALOG -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 0.5rem;">
+          <i data-lucide="settings" style="color: var(--primary);"></i> Settings & AI API Keys
+        </h3>
+        <button class="icon-btn" onclick="closeSettingsModal()" style="border:none; width:30px; height:30px;">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+          To connect EcoNudge to a real AI Reasoning agent, enter your <strong>Google Gemini API Key</strong>. The key is stored locally in your browser cache (<code style="background: rgba(0,0,0,0.2); padding: 0.1rem 0.3rem; border-radius: 4px;">localStorage</code>) and is never transmitted to other servers.
+        </p>
+        
+        <div class="form-group">
+          <label for="gemini-api-key">Gemini API Key</label>
+          <input type="password" id="gemini-api-key" class="form-control" placeholder="Enter AIzaSy... API Key">
+        </div>
+
+        <div class="form-group">
+          <label for="gemini-model-select">Gemini Model Choice</label>
+          <select id="gemini-model-select" class="form-control">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast, Recommended)</option>
+            <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
+            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+          </select>
+        </div>
+        
+        <div style="font-size: 0.75rem; color: var(--text-muted); display:flex; align-items:center; gap: 0.35rem; margin-top: 1rem; border: 1px solid var(--border-color); padding: 0.5rem; border-radius: 6px; background: rgba(0,0,0,0.1);">
+          <i data-lucide="lock" style="width: 14px; height: 14px; color: var(--primary);"></i>
+          <span>Secure: Direct communication with standard Google endpoints.</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeSettingsModal()">Cancel</button>
+        <button class="btn-primary-small" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script Modules -->
+  <script src="db.js"></script>
+  <script src="calculator.js"></script>
+  <script src="report.js"></script>
+  <script src="app.js"></script>
+  
+  <!-- Initialize icons -->
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>
